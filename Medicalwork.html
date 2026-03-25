@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>MedWork Smart Scanner</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+  <style>
+    body { font-family: Arial; background:#f4f6f9; padding:20px; }
+    h1 { text-align:center; }
+    .container { max-width:800px; margin:auto; background:white; padding:20px; border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,0.1);} 
+    input, select, button, textarea { padding:10px; margin:5px 0; width:100%; }
+    table { width:100%; margin-top:20px; border-collapse: collapse; }
+    th, td { padding:10px; border-bottom:1px solid #ddd; text-align:center; }
+    .overtime { color:red; font-weight:bold; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>MedWork Smart Scanner</h1>
+
+  <h3>📸 Quét ảnh để nhập dữ liệu</h3>
+  <input type="file" id="imageInput" accept="image/*">
+  <button onclick="scanImage()">Quét ảnh</button>
+
+  <p><b>Kết quả OCR:</b></p>
+  <textarea id="ocrResult" rows="4"></textarea>
+
+  <button onclick="autoFill()">Tự động điền</button>
+
+  <h3>Nhập công việc thủ công</h3>
+  <input type="text" id="task" placeholder="Tên công việc">
+  <select id="type">
+    <option value="Hành chính">Hành chính</option>
+    <option value="Chuyên môn">Chuyên môn</option>
+    <option value="Làm thêm">Làm thêm</option>
+  </select>
+  <input type="number" id="hours" placeholder="Số giờ làm">
+  <button onclick="addTask()">Thêm</button>
+
+  <h3>Danh sách công việc</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Công việc</th>
+        <th>Loại</th>
+        <th>Số giờ</th>
+      </tr>
+    </thead>
+    <tbody id="taskList"></tbody>
+  </table>
+
+  <h3>Kết quả</h3>
+  <p>Tổng giờ: <span id="totalHours">0</span></p>
+  <p>Giờ làm thêm: <span id="overtimeHours" class="overtime">0</span></p>
+</div>
+
+<script>
+let total = 0;
+let overtime = 0;
+
+function addTask() {
+  const task = document.getElementById('task').value;
+  const type = document.getElementById('type').value;
+  const hours = parseFloat(document.getElementById('hours').value);
+
+  if (!task || !hours) return alert("Nhập đầy đủ!");
+
+  const row = `<tr>
+    <td>${task}</td>
+    <td>${type}</td>
+    <td>${hours}</td>
+  </tr>`;
+
+  document.getElementById('taskList').innerHTML += row;
+
+  total += hours;
+  if(type === "Làm thêm") overtime += hours;
+
+  document.getElementById('totalHours').innerText = total;
+  document.getElementById('overtimeHours').innerText = overtime;
+
+  saveData();
+
+  document.getElementById('task').value = "";
+  document.getElementById('hours').value = "";
+}
+
+function scanImage() {
+  const file = document.getElementById('imageInput').files[0];
+  if (!file) return alert("Chọn ảnh trước!");
+
+  Tesseract.recognize(file, 'eng', {
+    logger: m => console.log(m)
+  }).then(({ data: { text } }) => {
+    document.getElementById('ocrResult').value = text;
+  });
+}
+
+function autoFill() {
+  const text = document.getElementById('ocrResult').value;
+
+  // Tìm số giờ
+  const hoursMatch = text.match(/\d+(\.\d+)?/);
+  if(hoursMatch) {
+    document.getElementById('hours').value = hoursMatch[0];
+  }
+
+  // Tìm loại công việc đơn giản
+  if(text.toLowerCase().includes("admin") || text.toLowerCase().includes("giấy")) {
+    document.getElementById('type').value = "Hành chính";
+  } else if(text.toLowerCase().includes("extra") || text.toLowerCase().includes("overtime")) {
+    document.getElementById('type').value = "Làm thêm";
+  }
+
+  // Tự điền tên task (lấy dòng đầu)
+  document.getElementById('task').value = text.split("\n")[0];
+}
+
+// Lưu dữ liệu
+function saveData() {
+  localStorage.setItem("total", total);
+  localStorage.setItem("overtime", overtime);
+  localStorage.setItem("tasks", document.getElementById('taskList').innerHTML);
+}
+
+// Load lại dữ liệu
+window.onload = function() {
+  total = parseFloat(localStorage.getItem("total")) || 0;
+  overtime = parseFloat(localStorage.getItem("overtime")) || 0;
+  document.getElementById('taskList').innerHTML = localStorage.getItem("tasks") || "";
+  document.getElementById('totalHours').innerText = total;
+  document.getElementById('overtimeHours').innerText = overtime;
+}
+</script>
+
+</body>
+</html>
+
